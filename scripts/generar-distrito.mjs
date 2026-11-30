@@ -147,27 +147,57 @@ if (rel) {
     const t = tramos.splice(k, 1)[0];
     anillo.push(...(metros(t[0], fin) < 1 ? t : t.reverse()).slice(1));
   }
-  limite = simplificar(anillo, 0.0008).map(([a, b]) => [r5(a), r5(b)]);
+  // El anillo es cerrado: se simplifica en dos mitades para que no se reduzca a un punto.
+  const mitad = Math.floor(anillo.length / 2);
+  limite = [...simplificar(anillo.slice(0, mitad + 1), 0.0005).slice(0, -1), ...simplificar(anillo.slice(mitad), 0.0005)].map(([a, b]) => [r5(a), r5(b)]);
   console.log(`Límite del distrito: ${limite.length} puntos`);
 } else {
   console.log('Sin límite en OSM; uso caja de respaldo');
   el = await overpass(respaldo);
 }
 
+// Solo el tramo de cada cauce dentro del distrito (el Río Piura mide casi 300 km).
+const cajaD = limite
+  ? [Math.min(...limite.map((p) => p[0])) - 0.01, Math.min(...limite.map((p) => p[1])) - 0.01, Math.max(...limite.map((p) => p[0])) + 0.01, Math.max(...limite.map((p) => p[1])) + 0.01]
+  : CAJA;
+function dentroDistrito([la, lo]) {
+  if (la < cajaD[0] || la > cajaD[2] || lo < cajaD[1] || lo > cajaD[3]) return false;
+  if (!limite) return true;
+  let in_ = false; // punto en polígono (con 1 km de margen se acepta igual)
+  for (let i = 0, j = limite.length - 1; i < limite.length; j = i++) {
+    const [ai, oi] = limite[i], [aj, oj] = limite[j];
+    if (oi > lo !== oj > lo && la < ((aj - ai) * (lo - oi)) / (oj - oi) + ai) in_ = !in_;
+  }
+  if (in_) return true;
+  for (const q of limite) if (metros(q, [la, lo]) < 1000) return true;
+  return false;
+}
+function recortar(c) {
+  const partes = [];
+  let cur = [];
+  for (const p of c) {
+    if (dentroDistrito(p)) cur.push(p);
+    else if (cur.length) { partes.push(cur); cur = []; }
+  }
+  if (cur.length) partes.push(cur);
+  return partes.filter((x) => x.length >= 2);
+}
+
 // Cauces agrupados por nombre. Los sin nombre solo si son largos (≥ 3 km).
 const grupos = new Map();
 for (const e of el.filter((e) => e.type === 'way' && e.geometry)) {
-  const c = e.geometry.map((g) => [g.lat, g.lon]);
   const nombre = e.tags?.name?.trim() || null;
-  const t = e.tags.waterway === 'river' ? 'rio' : 'quebrada';
-  const L = largo(c);
-  if (!nombre && L < 3000) continue;
-  const k = nombre ?? `__${e.id}`;
-  if (!grupos.has(k)) grupos.set(k, { n: nombre, t, tramos: [], largo: 0 });
-  const g = grupos.get(k);
-  if (t === 'rio') g.t = 'rio';
-  g.tramos.push(c);
-  g.largo += L;
+  // En Piura muchas quebradas están marcadas como "river" en OSM: manda el nombre.
+  const t = nombre ? (/^r[ií]o\b/i.test(nombre) ? 'rio' : 'quebrada') : e.tags.waterway === 'river' ? 'rio' : 'quebrada';
+  for (const c of recortar(e.geometry.map((g) => [g.lat, g.lon]))) {
+    const L = largo(c);
+    if (!nombre && L < 2000) continue;
+    const k = nombre ?? `__${e.id}`;
+    if (!grupos.has(k)) grupos.set(k, { n: nombre, t, tramos: [], largo: 0 });
+    const g = grupos.get(k);
+    g.tramos.push(c);
+    g.largo += L;
+  }
 }
 const cauces = [];
 const muestras = []; // puntos de cauce con su cota, para medir la altura de los caseríos
