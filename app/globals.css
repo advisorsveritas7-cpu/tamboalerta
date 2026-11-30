@@ -228,3 +228,25 @@ body.ta-popup-abierto .ta-col-izq { opacity: 0; pointer-events: none; }
 }
 /* Con la ruta abierta solo queda visible el botón de ciudad, para dejar ver el camino */
 .ta-evac > :not(:first-child) { display: none; }
+
+/* Distrito: caseríos y quebradas */
+.ta-caserio { position: relative; width: 14px; height: 14px; }
+.ta-caserio i { position: absolute; inset: 2px; border-radius: 9999px; background: var(--c); border: 2px solid #0A192F; box-shadow: 0 0 0 1.5px rgba(255,255,255,.8); }
+.ta-caserio.alerta i { inset: -1px; box-shadow: 0 0 0 2px #fff, 0 0 12px var(--c); animation: ta-latido 1.6s ease-in-out infinite; }
+.ta-caserio span { position: absolute; left: 16px; top: -2px; white-space: nowrap; font: 700 11px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; }
+.ta-caserio.alerta span { color: var(--c); font-size: 12px; }
+.ta-zoom-distrito .ta-caserio:not(.alerta) span { display: none; }
+.ta-zoom-distrito .ta-caserio:not(.alerta) i { inset: 3px; }
+.ta-q-activa { stroke-dasharray: 10 8; animation: ta-avanza .7s linear infinite; filter: drop-shadow(0 0 4px #EF4444); }
+.ta-parpadeo { animation: ta-latido 1.2s ease-in-out infinite; }
+@keyframes ta-latido { 50% { opacity: .45; } }
+
+/* Vista 3D: rótulos de quebradas y caseríos */
+.ta3-q { --c: #0EA5E9; padding: 3px 8px; border-radius: 9999px; background: var(--c); color: #0A192F; font: 800 11px/1.2 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.5); pointer-events: none; }
+.ta3-k { --c: #22C55E; display: flex; align-items: center; gap: 4px; pointer-events: none; }
+.ta3-k i { width: 9px; height: 9px; border-radius: 9999px; background: var(--c); border: 2px solid #fff; box-shadow: 0 0 4px #000; flex: none; }
+.ta3-k span { font: 700 11px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
+.ta3-k.alerta i { width: 13px; height: 13px; box-shadow: 0 0 10px var(--c), 0 0 0 2px var(--c); animation: ta-latido 1.4s ease-in-out infinite; }
+.ta3-k.alerta span { color: var(--c); font-size: 12px; }
+.ta3-lejos .ta3-k:not(.grave) span { display: none; }
+.ta3-lejos .ta3-q { font-size: 10px; padding: 2px 6px; }

@@ -4,7 +4,7 @@ import type { Calle } from '@/lib/tipos';
 import { COLOR_ESTADO, estadoCalle, umbralMm } from '@/lib/riesgo';
 import { nombreLluvia } from '@/lib/lluvia';
 import type { Hora } from '@/lib/clima';
-import { acumulado, cuandoDia, enCuanto, fechaCorta, fechaDia, horaQueLlega } from '@/lib/tiempo';
+import { acumulado, cuandoDia, diasPronostico, horaPorDefecto, enCuanto, fechaCorta, fechaDia, horaQueLlega } from '@/lib/tiempo';
 
 // Panel del pronóstico sobre el mapa. Ya no hay simulaciones: el mapa siempre muestra las zonas que se
 // afectarían con la lluvia pronosticada (o con el aviso oficial de SENAMHI si el vecino lo eligió).
@@ -16,26 +16,19 @@ type Props = {
   onLluvia: (mm: number) => void;
   aviso: { mm: number; titulo: string } | null;
   onQuitarAviso: () => void;
+  horaElegida: number | null;
+  onHoraSel: (i: number) => void;
 };
 
-export function PanelPronostico({ calles, horas, error, lluvia, onLluvia, aviso, onQuitarAviso }: Props) {
+export function PanelPronostico({ calles, horas, error, lluvia, onLluvia, aviso, onQuitarAviso, horaElegida, onHoraSel }: Props) {
   const acum = useMemo(() => (horas ? acumulado(horas) : []), [horas]);
   const ultima = Math.max(0, acum.length - 1);
   const hayLluvia = acum.length > 0 && acum[ultima] > 0;
   // Días del pronóstico (hoy, mañana y los siguientes), con la última hora de cada uno.
-  const dias = useMemo(() => {
-    const ds: { fecha: string; ini: number; fin: number; mm: number }[] = [];
-    (horas ?? []).forEach((h, i) => {
-      const f = h.t.slice(0, 10);
-      const d = ds[ds.length - 1];
-      if (d && d.fecha === f) { d.fin = i; d.mm += h.mm; } else ds.push({ fecha: f, ini: i, fin: i, mm: h.mm });
-    });
-    return ds;
-  }, [horas]);
-  // Hora del pronóstico que se está mirando: por defecto, el final de mañana.
-  const porDefecto = dias.length > 1 ? dias[1].fin : ultima;
-  const [horaSel, setHoraSel] = useState(porDefecto);
-  useEffect(() => setHoraSel(porDefecto), [porDefecto, horas]);
+  const dias = useMemo(() => diasPronostico(horas ?? []), [horas]);
+  // Hora del pronóstico que se está mirando (la comparte con el panel de caseríos y la vista 3D).
+  const horaSel = Math.min(horaElegida ?? horaPorDefecto(dias, ultima), ultima);
+  const setHoraSel = onHoraSel;
   const diaSel = dias.findIndex((d) => horaSel >= d.ini && horaSel <= d.fin);
   useEffect(() => {
     if (aviso) onLluvia(aviso.mm);

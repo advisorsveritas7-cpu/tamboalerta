@@ -8,7 +8,7 @@ const km = ([a, b], [la, lo]) => Math.hypot((a - la) * 111.3, (b - lo) * 111.3 *
 const largo = (c) => c.slice(1).reduce((L, p, i) => L + km(p, c[i]), 0);
 const salida = [];
 
-for (const ciudad of CIUDADES) {
+for (const ciudad of CIUDADES.filter((c) => !c.oculta)) {
   const archivo = new URL(`../public/data/${ciudad.id}.json`, import.meta.url);
   try { await access(archivo); } catch { continue; }
   const d = JSON.parse(await readFile(archivo, 'utf8'));
@@ -35,5 +35,12 @@ for (const ciudad of CIUDADES) {
     salida.push({ n: l.n, t: 'lugar', c: ciudad.id, p: [r4(l.p[0]), r4(l.p[1])] });
   }
 }
+// Caseríos del distrito de Tambogrande (los que no estén ya en el índice).
+try {
+  const dist = JSON.parse(await readFile(new URL('../public/data/distrito-tambogrande.json', import.meta.url), 'utf8'));
+  const ya = new Set(salida.filter((x) => x.t === 'lugar').map((x) => x.n));
+  for (const k of dist.caserios) if (!ya.has(k.n)) { ya.add(k.n); salida.push({ n: k.n, t: 'lugar', c: 'tambogrande', p: [r4(k.p[0]), r4(k.p[1])] }); }
+  for (const c of dist.cauces) if (c.n) salida.push({ n: c.n, t: 'lugar', c: 'tambogrande', p: c.p });
+} catch {}
 await writeFile(new URL('../public/data/indice.json', import.meta.url), JSON.stringify(salida));
 console.log(`Índice del buscador: ${salida.length} entradas`);

@@ -1,6 +1,6 @@
 // Service worker de TamboAlerta: abre sin señal y ahorra datos.
-const VERSION = 'ta-v2';
-const NUCLEO = ['./', './manifest.webmanifest', './data/tambogrande.json', './icons/icon.svg', './icons/icon-192.png'];
+const VERSION = 'ta-v3';
+const NUCLEO = ['./', './manifest.webmanifest', './data/tambogrande.json', './data/distrito-tambogrande.json', './icons/icon.svg', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(NUCLEO)).then(() => self.skipWaiting()));

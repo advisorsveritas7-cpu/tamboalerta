@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Calle, DatosTerritorio, Reporte } from '@/lib/tipos';
-import { COLOR_ESTADO, ETIQUETA_ESTADO, estadoCalle, umbralMm } from '@/lib/riesgo';
+import { COLOR_ESTADO, ETIQUETA_ESTADO, estadoCalle, umbralMm, type Estado } from '@/lib/riesgo';
 import { nombreLluvia } from '@/lib/lluvia';
 import type { Hora } from '@/lib/clima';
 import { acumulado, cuandoDia, enCuanto, horaQueLlega } from '@/lib/tiempo';
@@ -23,6 +23,15 @@ type Props = {
   horas: Hora[] | null;
   ruta: Ruta | null;
   origenRuta: [number, number] | null;
+  distrito: CapaDistrito | null;
+  irA: { b?: [number, number][]; p?: [number, number]; z?: number; abrir?: string; k: number } | null;
+};
+
+/** Distrito ya calculado: límite, cauces y caseríos con su color y su texto. */
+export type CapaDistrito = {
+  limite: [number, number][] | null;
+  cauces: { id: string; n: string; c: [number, number][][]; estado: Estado; info: string }[];
+  caserios: { id: string; n: string; p: [number, number]; grande: boolean; estado: Estado; info: string }[];
 };
 
 const ESTILO_AGUA: Record<string, L.PolylineOptions> = {
@@ -101,7 +110,7 @@ function popupBuscado(d: NonNullable<Props['destacar']>, lluvia: number, reporte
   </div></div>`;
 }
 
-export default function MapaRiesgo({ datos, lluvia, reportes, seleccionando, puntoElegido, onElegirPunto, enfocar, vista, destacar, horas, ruta, origenRuta }: Props) {
+export default function MapaRiesgo({ datos, lluvia, reportes, seleccionando, puntoElegido, onElegirPunto, enfocar, vista, destacar, horas, ruta, origenRuta, distrito, irA }: Props) {
   const capaRuta = useRef<L.LayerGroup | null>(null);
   const horasRef = useRef(horas);
   horasRef.current = horas;
@@ -170,7 +179,10 @@ export default function MapaRiesgo({ datos, lluvia, reportes, seleccionando, pun
     capaReportes.current = L.layerGroup().addTo(m);
     // Mientras hay un globo de información abierto se ocultan los botones de la izquierda para que no lo tapen.
     // Con el mapa alejado solo se rotulan pueblos y distritos, no cada barrio.
-    const rotulos = () => m.getContainer().classList.toggle('ta-zoom-lejos', m.getZoom() < 15);
+    const rotulos = () => {
+      m.getContainer().classList.toggle('ta-zoom-lejos', m.getZoom() < 15);
+      m.getContainer().classList.toggle('ta-zoom-distrito', m.getZoom() < 12);
+    };
     m.on('zoomend', rotulos);
     rotulos();
     m.on('popupopen', () => document.body.classList.add('ta-popup-abierto'));
@@ -254,6 +266,66 @@ export default function MapaRiesgo({ datos, lluvia, reportes, seleccionando, pun
       capaCalles.current = [];
     };
   }, [datos]);
+
+  // Distrito: límite, quebradas (rojas y animadas si se activan) y caseríos con su color.
+  const capaDistrito = useRef<{ g: L.LayerGroup; porId: Map<string, L.Layer> } | null>(null);
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m) return;
+    capaDistrito.current?.g.remove();
+    capaDistrito.current = null;
+    if (!distrito) return;
+    if (!m.getPane('distrito')) m.createPane('distrito').style.zIndex = '420';
+    const renderer = L.svg({ pane: 'distrito' });
+    const g = L.layerGroup().addTo(m);
+    const porId = new Map<string, L.Layer>();
+    if (distrito.limite)
+      L.polygon(distrito.limite, { renderer, pane: 'distrito', color: '#FFFFFF', weight: 2, opacity: 0.55, dashArray: '8 6', fill: false, interactive: false }).addTo(g);
+    for (const c of distrito.cauces) {
+      const activa = c.estado === 'critico';
+      const color = c.estado === 'bajo' ? '#38BDF8' : COLOR_ESTADO[c.estado];
+      const l = L.polyline(c.c, { renderer, pane: 'distrito', color, weight: activa ? 6 : c.estado === 'moderado' ? 5 : 3.5, opacity: 0.95, className: activa ? 'ta-q-activa' : '' })
+        .bindTooltip(esc(c.n), { sticky: true, className: 'ta-tip' })
+        .bindPopup(`<div class="ta-popup" style="width:230px"><div class="ta-popup-body">${c.info}</div></div>`, { maxWidth: 260 })
+        .addTo(g);
+      porId.set(c.id, l);
+    }
+    for (const k of distrito.caserios) {
+      const mk = L.marker(k.p, {
+        pane: 'distrito',
+        icon: L.divIcon({
+          className: '',
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
+          popupAnchor: [0, -6],
+          html: `<div class="ta-caserio ${k.estado !== 'bajo' ? 'alerta' : ''} ${k.grande ? 'grande' : ''}" style="--c:${COLOR_ESTADO[k.estado]}"><i></i><span>${esc(k.n)}</span></div>`,
+        }),
+      })
+        .bindPopup(`<div class="ta-popup" style="width:230px"><div class="ta-popup-body">${k.info}</div></div>`, { maxWidth: 260 })
+        .addTo(g);
+      porId.set(k.id, mk);
+    }
+    capaDistrito.current = { g, porId };
+  }, [distrito]);
+
+  // Ir a un lugar (caserío, quebrada o todo el distrito)
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !irA) return;
+    const abajo = window.innerWidth < 1024 ? Math.round(window.innerHeight * 0.5) : 40;
+    const derecha = window.innerWidth < 1024 ? 50 : 440;
+    if (irA.b) m.flyToBounds(L.latLngBounds(irA.b), { paddingTopLeft: [30, 30], paddingBottomRight: [derecha, abajo], maxZoom: 15, duration: 1.1 });
+    else if (irA.p) {
+      // Se corre el punto hacia arriba para que la hoja inferior no lo tape.
+      const z = irA.z ?? 15;
+      const px = m.project(irA.p, z).add([window.innerWidth < 1024 ? 0 : 200, abajo / 2]);
+      m.flyTo(m.unproject(px, z), z, { duration: 1.1 });
+    }
+    if (irA.abrir) {
+      const capa = capaDistrito.current?.porId.get(irA.abrir) as (L.Layer & { openPopup?: () => void }) | undefined;
+      if (capa?.openPopup) m.once('moveend', () => capa.openPopup!());
+    }
+  }, [irA]);
 
   function pintar(mm: number) {
     for (const { c, l } of capaCalles.current) l.setStyle({ color: COLOR_ESTADO[estadoCalle(c, mm)] });

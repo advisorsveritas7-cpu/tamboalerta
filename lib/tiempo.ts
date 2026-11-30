@@ -76,3 +76,19 @@ export function textoMinutos(min: number): string {
   const h = Math.floor(min / 60), r = min % 60;
   return r >= 15 ? `${h} h ${r} min` : `${h} ${h === 1 ? 'hora' : 'horas'}`;
 }
+
+export type DiaPronostico = { fecha: string; ini: number; fin: number; mm: number };
+/** Agrupa las horas del pronóstico por día, con su primera y última hora y la lluvia del día. */
+export function diasPronostico(horas: Hora[]): DiaPronostico[] {
+  const ds: DiaPronostico[] = [];
+  horas.forEach((h, i) => {
+    const f = h.t.slice(0, 10);
+    const d = ds[ds.length - 1];
+    if (d && d.fecha === f) { d.fin = i; d.mm += h.mm; } else ds.push({ fecha: f, ini: i, fin: i, mm: h.mm });
+  });
+  return ds;
+}
+/** Por defecto se mira hasta el final de mañana. */
+export function horaPorDefecto(dias: DiaPronostico[], ultima: number): number {
+  return dias.length > 1 ? dias[1].fin : ultima;
+}

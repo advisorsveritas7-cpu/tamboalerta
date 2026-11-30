@@ -2,18 +2,23 @@
 import { useState } from 'react';
 import { Logo } from './Logo';
 
-// Guía rápida de 4 pasos. Se muestra la primera vez y desde el botón "?" del encabezado.
+// Guía rápida de 5 pasos. Se muestra la primera vez y desde el botón "?" del encabezado.
 const PASOS = [
   {
     icono: '🗺️',
     titulo: 'Mira tu calle en el mapa',
-    texto: 'Primero elige tu ciudad con el botón blanco 📍 arriba a la izquierda. Cada calle tiene un color: verde no hay peligro, amarillo cuidado con charcos y rojo se inunda. Toca una calle para ver su detalle.',
+    texto: 'Cada calle de Tambogrande tiene un color: verde no hay peligro, amarillo cuidado con charcos y rojo se inunda. Toca una calle para ver su detalle.',
     muestra: true,
   },
   {
     icono: '📡',
     titulo: 'El mapa sigue el pronóstico',
     texto: 'Los colores muestran las calles que se afectarían con la lluvia pronosticada. Puedes elegir el día: hoy, mañana o los siguientes. Toca "¿Cuándo se inunda?" o una calle para ver qué día se inundaría.',
+  },
+  {
+    icono: '🏘️',
+    titulo: 'Caseríos y quebradas',
+    texto: 'Toca "Caseríos y quebradas" para ver todo el distrito. Las quebradas que se activarían con el pronóstico se ven en rojo y los caseríos en peligro parpadean. Busca tu caserío para ver si corre peligro y desde qué día.',
   },
   {
     icono: '🏃',
